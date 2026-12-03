@@ -7,17 +7,20 @@ import { PageHeader } from "@/components/page-header";
 import { DeleteButton, FormModal } from "@/components/ui";
 import { db } from "@/db";
 import { agendamentos, clientes, servicos } from "@/db/schema";
-import { addDias, diaCurto, diaLongo, hojeISO, inicioSemana, isISO } from "@/lib/dates";
+import { addDias, dataBR, diaCurto, diaLongo, fimMes, hojeISO, inicioMes, inicioSemana, isISO, mesLabel } from "@/lib/dates";
 import { excluirAgendamento, salvarAgendamento } from "@/app/actions";
 import { brl, cn, num } from "@/lib/utils";
 
-export default async function Agenda({ searchParams }: { searchParams: Promise<{ data?: string }> }) {
+export default async function Agenda({ searchParams }: { searchParams: Promise<{ data?: string; periodo?: string }> }) {
   const sp = await searchParams;
   const hoje = hojeISO();
   const data = isISO(sp.data) ? sp.data! : hoje;
+  const periodo = sp.periodo === "mes" ? "mes" : "semana";
   const iniSem = inicioSemana(data);
+  const iniPeriodo = periodo === "mes" ? inicioMes(data) : iniSem;
+  const fimPeriodo = periodo === "mes" ? fimMes(data) : addDias(iniSem, 6);
 
-  const [lista, catalogo, listaClientes, contagem] = await Promise.all([
+  const [lista, catalogo, listaClientes, contagem, resumoPeriodo] = await Promise.all([
     db.select().from(agendamentos).where(eq(agendamentos.data, data)).orderBy(asc(agendamentos.hora)),
     db.select().from(servicos).where(eq(servicos.ativo, true)).orderBy(asc(servicos.nome)),
     db.select().from(clientes).orderBy(asc(clientes.nome)),
@@ -26,6 +29,14 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
       .from(agendamentos)
       .where(and(gte(agendamentos.data, iniSem), lte(agendamentos.data, addDias(iniSem, 6))))
       .groupBy(agendamentos.data),
+    db
+      .select({
+        agendamentos: sql<number>`count(*) filter (where ${agendamentos.status} <> 'cancelado')::int`,
+        previsto: sql<string>`coalesce(sum(case when ${agendamentos.status} <> 'cancelado' then ${agendamentos.valor} else 0 end), 0)::text`,
+        concluido: sql<string>`coalesce(sum(case when ${agendamentos.status} = 'concluido' then ${agendamentos.valor} else 0 end), 0)::text`,
+      })
+      .from(agendamentos)
+      .where(and(gte(agendamentos.data, iniPeriodo), lte(agendamentos.data, fimPeriodo))),
   ]);
 
   const servicosProps = catalogo.map((s) => ({ nome: s.nome, preco: num(s.preco) }));
@@ -34,17 +45,21 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
   const previsto = validos.reduce((s, a) => s + num(a.valor), 0);
   const concluido = lista.filter((a) => a.status === "concluido").reduce((s, a) => s + num(a.valor), 0);
   const dias = Array.from({ length: 7 }, (_, i) => addDias(iniSem, i));
+  const resumo = resumoPeriodo[0];
+  const hrefAgenda = (dia: string) => `/agenda?data=${dia}&periodo=${periodo}`;
+  const tituloResumo = periodo === "mes" ? "Resumo do mês" : "Resumo da semana";
+  const intervaloResumo = periodo === "mes" ? mesLabel(data) : `${dataBR(iniPeriodo)} a ${dataBR(fimPeriodo)}`;
 
   return (
     <>
       <PageHeader titulo="Agenda" sub={diaLongo(data)}>
-        <Link href={`/agenda?data=${addDias(data, -1)}`} aria-label="Dia anterior" className="btn btn-ghost !px-2.5">
+        <Link href={hrefAgenda(addDias(data, -1))} aria-label="Dia anterior" className="btn btn-ghost !px-2.5">
           <ChevronLeft size={18} />
         </Link>
-        <Link href="/agenda" className={cn("btn btn-ghost", data === hoje && "pointer-events-none opacity-50")}>
+        <Link href={hrefAgenda(hoje)} className={cn("btn btn-ghost", data === hoje && "pointer-events-none opacity-50")}>
           Hoje
         </Link>
-        <Link href={`/agenda?data=${addDias(data, 1)}`} aria-label="Próximo dia" className="btn btn-ghost !px-2.5">
+        <Link href={hrefAgenda(addDias(data, 1))} aria-label="Próximo dia" className="btn btn-ghost !px-2.5">
           <ChevronRight size={18} />
         </Link>
         <FormModal trigger={<><Plus size={16} /> Novo agendamento</>} triggerClass="btn btn-primary" title="Novo agendamento" action={salvarAgendamento} submitLabel="Agendar">
@@ -59,7 +74,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
           return (
             <Link
               key={d}
-              href={`/agenda?data=${d}`}
+              href={hrefAgenda(d)}
               aria-current={sel ? "date" : undefined}
               className={cn(
                 "card flex flex-col items-center py-2.5 transition",
@@ -73,6 +88,44 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<{
           );
         })}
       </div>
+
+      <section className="card p-3 sm:p-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="font-display text-lg font-semibold">{tituloResumo}</h2>
+            <p className="muted text-xs capitalize">{intervaloResumo}</p>
+          </div>
+          <div className="grid grid-cols-2 rounded-xl bg-ink/5 p-1 dark:bg-white/5 sm:w-auto">
+            {(["semana", "mes"] as const).map((opcao) => (
+              <Link
+                key={opcao}
+                href={`/agenda?data=${data}&periodo=${opcao}`}
+                aria-current={periodo === opcao ? "page" : undefined}
+                className={cn(
+                  "rounded-lg px-4 py-2 text-center text-sm font-semibold capitalize transition",
+                  periodo === opcao ? "bg-white shadow-sm dark:bg-panel" : "muted hover:text-ink dark:hover:text-white",
+                )}
+              >
+                {opcao}
+              </Link>
+            ))}
+          </div>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:mt-4 sm:grid-cols-3 sm:gap-3">
+          <div className="min-w-0 rounded-xl bg-ink/[0.03] p-3 dark:bg-white/[0.04]">
+            <p className="muted text-[11px] leading-tight sm:text-sm">Agendados</p>
+            <p className="mt-1 truncate font-display text-lg font-semibold tabular-nums sm:text-2xl">{resumo.agendamentos}</p>
+          </div>
+          <div className="min-w-0 rounded-xl bg-ink/[0.03] p-3 dark:bg-white/[0.04]">
+            <p className="muted text-[11px] leading-tight sm:text-sm">Valor previsto</p>
+            <p className="mt-1 truncate font-display text-lg font-semibold tabular-nums sm:text-2xl">{brl(num(resumo.previsto))}</p>
+          </div>
+          <div className="col-span-2 min-w-0 rounded-xl bg-ink/[0.03] p-3 dark:bg-white/[0.04] sm:col-span-1">
+            <p className="muted text-[11px] leading-tight sm:text-sm">Concluído</p>
+            <p className="mt-1 truncate font-display text-lg font-semibold tabular-nums text-emerald-600 sm:text-2xl dark:text-emerald-400">{brl(num(resumo.concluido))}</p>
+          </div>
+        </div>
+      </section>
 
       <div className="grid grid-cols-3 gap-3">
         <div className="card p-3 sm:p-4">
