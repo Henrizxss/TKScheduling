@@ -2,7 +2,7 @@
 
 import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
-import { BarChart3, BookOpenText, CalendarDays, ChevronDown, KeyRound, LayoutDashboard, LogOut, Sparkles, Users, Wallet } from "lucide-react";
+import { BarChart3, BookOpenText, CalendarDays, ChevronDown, FileSpreadsheet, KeyRound, LayoutDashboard, LogOut, Sparkles, Users, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { sair } from "@/app/actions";
@@ -17,6 +17,7 @@ const itens = [
   { href: "/servicos", label: "Serviços", icon: Sparkles },
   { href: "/financeiro", label: "Financeiro", icon: Wallet },
   { href: "/relatorios", label: "Fechamento", icon: BarChart3 },
+  { href: "/importar", label: "Importar Excel", icon: FileSpreadsheet },
 ];
 
 const itemUsuarios = { href: "/usuarios", label: "Equipe", icon: KeyRound };
@@ -37,7 +38,7 @@ export function Nav({ isAdmin }: { isAdmin: boolean }) {
   const grupos = [
     { id: "atender", label: "Atender", icon: CalendarDays, links: links.filter(({ href }) => ["/", "/agenda", "/clientes"].includes(href)) },
     { id: "gestao", label: "Gestão", icon: BarChart3, links: links.filter(({ href }) => ["/servicos", "/financeiro", "/relatorios"].includes(href)) },
-    { id: "mais", label: "Mais", icon: BookOpenText, links: links.filter(({ href }) => ["/usuarios", "/tutorial"].includes(href)) },
+    { id: "mais", label: "Mais", icon: BookOpenText, links: links.filter(({ href }) => ["/usuarios", "/tutorial", "/importar"].includes(href)) },
   ];
   const [grupoAberto, setGrupoAberto] = useState<string | null>(null);
 

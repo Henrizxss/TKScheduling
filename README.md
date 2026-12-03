@@ -8,6 +8,7 @@ Sistema web para loja de polimento e lavagem de carros: agenda, clientes, servi�
 
 - **Início**: carros de hoje com troca rápida de status, ganhos/gastos/lucro da semana e do mês, meta mensal, serviços mais vendidos, gráfico das últimas 8 semanas e aviso de agendamentos antigos sem conclusão.
 - **Agenda**: navegação por dia, faixa da semana com quantidade de carros, valor previsto e já concluído. Cliente e serviço se preenchem sozinhos (telefone e preço) a partir do que já está cadastrado.
+- **Importar Excel (beta)**: importa datas, descrição e valores individuais das colunas `AGENDAMENTO 1/2` do modelo da planilha; ignora os totais e mostra prévia. Datas anteriores a hoje ficam concluídas e entram no financeiro; hoje e datas futuras ficam agendadas. É possível desfazer o último lote, incluindo ganhos e clientes exclusivos dele.
 - **Clientes**: criados automaticamente ao agendar. Mostram histórico, carros, total gasto e aviso de quem não volta há mais de 45 dias.
 - **Serviços**: catálogo com preço e duração; dá para pausar um serviço sem apagar.
 - **Financeiro**: lançamentos de ganhos e gastos por mês, com categorias, forma de pagamento e quadro de gastos por categoria.
@@ -45,7 +46,7 @@ A primeira pessoa que criar uma conta em **Criar a primeira conta administradora
 ## Estrutura
 
 ```
-src/app/(app)/       páginas: início, agenda, clientes, serviços, financeiro, relatórios
+src/app/(app)/       páginas: início, agenda, importação, clientes, serviços, financeiro, relatórios
 src/app/actions.ts   todas as ações que gravam no banco
 src/db/schema.ts     tabelas
 src/components/      interface (modais, navegação, gráficos, formulários)
